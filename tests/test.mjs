@@ -97,6 +97,15 @@ assert.deepEqual([put("drums", "鼓", "半开镲（Half-Open Hi-Hat）"), put("d
   ["drums/hatLong", "drums/hatShort", "drums/hatShort", "drums/kick", "drums/drums"]);
 assert.deepEqual([put("vocals", "人声", "高音区假声和声"), put("vocals", "人声", "气声男假声主唱"), put("vocals", "叠唱", "同度叠唱"), put("other", "Pad", "x"), put("guitar", "其他", "x"), put("other", "弦乐", "x"), put("bass", "Bass", "x")],
   ["vocals/back", "vocals/lead", "vocals/vocals", "pad/other", "chord/guitar", "rest/other", "bass/bass"]);
+/* 按角色分类 */
+assert.deepEqual([["drums", "鼓", "x"], ["bass", "Bass", "x"], ["vocals", "人声", "高音和声"], ["piano", "Lead", "钢琴"], ["piano", "Pad", "x"], ["other", "FX", "x"], ["other", "其他", "合成器琶音（Synth Arp）"], ["other", "其他", "弦乐（Strings）"], ["other", "其他", "长号"], ["piano", "", ""]].map((x) => D.roleOf(...x)),
+  ["drums", "bass", "melody", "melody", "harmony", "fx", "melody", "harmony", "", ""]);
+{ // 钢琴轨只在 70 到 80 秒响，那时说明里是效果在响
+  const pk = Float32Array.from({ length: 1000 }, (_, i) => (i >= 700 && i < 800 ? 0.5 : 0.01)), snd = (role, ...spans) => ({ role, x: { spans } });
+  assert.equal(D.guessRole(pk, 100, [snd("fx", [68, 81]), snd("melody", [40, 73]), snd("harmony", [0, 100])]), "fx");
+  assert.equal(D.guessRole(pk, 100, [snd("fx", [68, 81]), snd("melody", [66, 82])]), ""); // 分不出就不猜
+  assert.equal(D.guessRole(pk, 100, [snd("harmony", [0, 100])]), ""); assert.equal(D.guessRole(new Float32Array(10), 100, []), "");
+}
 console.log("SPLIT2 ok");
 
 /* 本地音乐匹配和标签 */
