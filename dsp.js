@@ -118,8 +118,8 @@ export function splitAnalysis(md) {
     else if (/^(bass|贝斯)/i.test(cat)) stem = "bass";
     else if (/吉他|guitar/i.test(name)) stem = "guitar";
     else if (/钢琴|电钢|piano|rhodes|wurlitzer/i.test(name)) stem = "piano";
-    const cutAt = text.search(/[：:]/);
-    out[stem].push({ cat, text, name: cutAt < 0 ? text : text.slice(0, cutAt).trim(), listen: cutAt < 0 ? "" : text.slice(cutAt + 1).trim(), ...time, ...pick });
+    const cutAt = text.search(/[：:]/), rest = cutAt < 0 ? "" : text.slice(cutAt + 1).trim(), job = rest.match(/(?:^|[。；;，,\s])\**作用\**[：:]\s*(.+)$/); // 「作用：」单独拿出来
+    out[stem].push({ cat, text, name: cutAt < 0 ? text : text.slice(0, cutAt).trim(), listen: job ? rest.slice(0, job.index + 1).replace(/[；;，,\s]+$/, "").replace(/^作$/, "") : rest, ...(job ? { use: job[1].trim() } : {}), ...time, ...pick });
   }
   return out;
 }
@@ -170,6 +170,26 @@ export function guessRole(peaks, dur, sounds) {
   }
   const [a, b] = Object.entries(score).sort((x, y) => y[1] - x[1]);
   return a && a[1] > 0.35 && a[1] - (b?.[1] || 0) > 0.15 ? a[0] : ""; // 两类差不多就不猜
+}
+
+// 以前写的说明没有单独的「作用：」，从描述里找出讲它做什么的那半句
+export function purposeOf(listen) {
+  for (const x of String(listen || "").split(/[。；;]/)) {
+    const m = x.match(/(?:^|[，,])([^，,]*(?:负责|作为|用来|用于|承担|支撑|推动|推进|推向|衔接|过渡|连接|贯穿|铺满|铺底|填充|填补|点缀|呼应|强调|强化|烘托|主导|带动|制造|引入|营造|构成|主旋律|hook).*)$/i);
+    if (m) return m[1].trim();
+  }
+  return "";
+}
+// 一条轨在哪些时间有声音：share 占全曲多少，spans 每一段（秒）。中间停不到 2 秒算连着
+export function presence(peaks, dur) {
+  const per = dur / peaks.length, top = Math.max(...peaks), spans = [];
+  if (top < 0.005) return { share: 0, spans };
+  peaks.forEach((v, i) => {
+    if (v < top * 0.12) return;
+    const a = i * per, last = spans.at(-1);
+    if (last && a - last[1] < 2) last[1] = a + per; else spans.push([a, a + per]);
+  });
+  return { share: spans.reduce((t, [a, b]) => t + b - a, 0) / dur, spans };
 }
 
 // 音色名里的英文常用名，拿去素材站搜。「厚实短尾底鼓（Sampled Acoustic Kick）」→ Sampled Acoustic Kick

@@ -106,6 +106,17 @@ assert.deepEqual([["drums", "鼓", "x"], ["bass", "Bass", "x"], ["vocals", "人�
   assert.equal(D.guessRole(pk, 100, [snd("fx", [68, 81]), snd("melody", [66, 82])]), ""); // 分不出就不猜
   assert.equal(D.guessRole(pk, 100, [snd("harmony", [0, 100])]), ""); assert.equal(D.guessRole(new Float32Array(10), 100, []), "");
 }
+/* 作用、频段、在哪里出现 */
+{
+  const x = D.splitAnalysis("### Lead\n- ★ **锯齿 Lead（Saw Lead）**：明亮、略带失真。作用：贯穿全曲的主旋律，副歌叠高八度。 [0:05-0:11]\n- **长笛**：气声重，在间奏里作为点缀，很轻\n- **铃**：作用：点亮副歌").other;
+  assert.deepEqual(x.map((s) => [s.listen, s.use, s.start]), [["明亮、略带失真。", "贯穿全曲的主旋律，副歌叠高八度。", 5], ["气声重，在间奏里作为点缀，很轻", undefined, undefined], ["", "点亮副歌", undefined]]);
+  assert.deepEqual([D.purposeOf(x[1].listen), D.purposeOf("又亮又硬")], ["在间奏里作为点缀，很轻", ""]);
+  const pk = Float32Array.from({ length: 1000 }, (_, i) => ((i >= 100 && i < 200) || (i >= 215 && i < 300) ? 0.5 : 0.01)), pr = D.presence(pk, 100);
+  assert.ok(pr.spans.length === 1 && Math.abs(pr.share - 0.2) < 0.01); assert.equal(D.presence(new Float32Array(10), 10).share, 0);
+  const tone = (f, a) => Float32Array.from({ length: D.SR * 4 }, (_, i) => Math.sin((2 * Math.PI * f * i) / D.SR) * a), sum = (...t) => t[0].map((_, i) => t.reduce((s, y) => s + y[i], 0));
+  const lo = tone(60, 0.5), mi = tone(700, 0.1), hi = tone(6000, 0.02), m = sum(lo, mi, hi), of = (t, sp) => S.bandOf(t, t, m, m, sp);
+  assert.deepEqual([of(lo), of(mi), of(hi), of(sum(lo, hi)), of(sum(mi, hi)), of(m), of(new Float32Array(m.length)), of(lo, [[1, 2]])], ["低频", "中频", "高频", "低频和高频", "中高频", "低中高都有", "", "低频"]);
+}
 console.log("SPLIT2 ok");
 
 /* 本地音乐匹配和标签 */
@@ -152,5 +163,5 @@ console.log("LIBRARY ok");
 /* 网页文件的版本号要一致，否则浏览器会用到旧文件 */
 const ver = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const vs = ["index.html", "worker.js"].flatMap((f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8").match(/\?v=[\d.]+/g));
-assert.ok(vs.length === 8 && vs.every((v) => v === `?v=${ver}`), `index.html 和 worker.js 的 ?v= 要改成 ${ver}`);
+assert.ok(vs.length === 9 && vs.every((v) => v === `?v=${ver}`), `index.html 和 worker.js 的 ?v= 要改成 ${ver}`);
 console.log("PAGE VERSION ok");

@@ -150,3 +150,22 @@ export function splitCymbals(L, R, rate = 44100) {
   }
   return { short, long };
 }
+
+// 主要占哪个频段：低 250 Hz 以下，中 250 到 2000，高 2000 以上（和底部的频段按钮一样）。
+// 音乐里低频的能量天生大得多，所以比的是「原曲这一段里有多少是它的」。ML、MR 是同一段原曲；spans（秒）不给就看整段
+export function bandOf(L, R, ML, MR, spans, rate = 44100) {
+  const n = 4096, [fft, win] = fftOf(n), own = [0, 0, 0], full = [0, 0, 0], re = new Float64Array(n), im = new Float64Array(n);
+  const parts = (spans?.length ? spans : [[0, L.length / rate]]).map(([a, b]) => [Math.max(0, Math.floor(a * rate)), Math.min(L.length, Math.floor(b * rate)) - n]).filter(([a, b]) => b >= a);
+  const total = parts.reduce((t, [a, b]) => t + b - a, 0), hop = Math.max(2048, total / 160); // 最多看 160 处左右
+  const add = (l, r, s, sum) => {
+    for (let i = 0; i < n; i++) { re[i] = l[s + i] * win[i]; im[i] = r[s + i] * win[i]; }
+    fft(re, im);
+    for (let k = 1; k < n; k++) { const f = (Math.min(k, n - k) * rate) / n; if (f >= 30) sum[f < 250 ? 0 : f < 2000 ? 1 : 2] += re[k] * re[k] + im[k] * im[k]; }
+  };
+  for (const [a, b] of parts) for (let s = a; s <= b; s += hop) { const i = Math.floor(s); add(L, R, i, own); add(ML, MR, i, full); }
+  const all = own[0] + own[1] + own[2], base = full[0] + full[1] + full[2];
+  if (!(all > base * 1e-6)) return "";
+  const part = own.map((v, i) => (v < all * 0.0005 ? 0 : v / Math.max(full[i], base * 1e-4, v))), sum = part[0] + part[1] + part[2];
+  const on = part.map((v) => v / sum >= 0.25);
+  return ({ "100": "低频", "010": "中频", "001": "高频", "110": "中低频", "011": "中高频", "101": "低频和高频", "111": "低中高都有" })[on.map(Number).join("")];
+}
