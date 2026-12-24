@@ -1,5 +1,6 @@
-import { SR, STEMS, chunkCount, makeChunk, addChunk, rms, loudestWindow, peaks, encodeWav, decodeSong, splitAnalysis, placeSound, roleOf, guessRole, parseSections, snapSections, sampleQuery } from "./dsp.js";
+import { SR, STEMS, chunkCount, makeChunk, addChunk, rms, loudestWindow, peaks, encodeWav, decodeSong, splitAnalysis, placeSound, roleOf, guessRole, purposeOf, presence, parseSections, snapSections, sampleQuery } from "./dsp.js";
 import * as Lib from "./library.js";
+import { bandOf } from "./spec.js";
 import * as Sp from "./spotify.js";
 import { PROVIDERS, describeSong } from "./ai.js";
 import { createBook, makeSound, clipRange, cut, bookCat } from "./book.js";
@@ -198,6 +199,13 @@ function pcm(n) { // 这一轨的声音；没有单独存的就把下一层加�
 const playBtn = (what, onclick) => { const b = el("button", { className: "ico pl", title: `只听${what}` }); b.dataset.what = what; b.onclick = onclick; return b; };
 function setIcon(b, on) { b.textContent = on ? "❚❚" : "▶"; b.classList.toggle("on", on); b.setAttribute("aria-label", `${on ? "暂停" : "播放"}：${b.dataset.what}`); }
 
+// 每条轨最前面两个键：只听这一轨、放整首
+const wholeBtn = () => { const b = el("button", { className: "ico whole", title: "放整首（所有轨一起）" }); b.dataset.what = "整首"; b.onclick = playWhole; return b; };
+// 类别、乐器、作用、频段。list 是 [小标题, 内容, 颜色]，内容空的不显示
+const facts = (list) => el("p", { className: "facts" }, ...list.filter((x) => x[1]).map(([k, v, c]) => { const t = el("span", { textContent: v }); if (c) t.style.color = c; return el("span", { title: `${k}：${v}` }, el("i", { textContent: k }), t); }));
+// 说明里没写作用时，这种轨一般做什么
+const USUAL = { drums: "打节拍", kick: "撑住重拍", snare: "打反拍", toms: "多在过门里出现", cym: "填满节奏、带律动", hatShort: "填满节奏、带律动", hatLong: "提亮重拍、连接段落", bass: "弹和弦根音，撑住低频", vocals: "唱主旋律", lead: "唱主旋律", back: "垫在主唱后面加厚" };
+
 // 每一行都是同一个三栏网格：左边名字，中间时间轴，右边按钮。底部的时间线也用这个网格，所以上下对得齐
 let lanes = []; // 时间轴里的画布：{ cv, pk, color, spans }
 let shut = new Set(); // 收起来的组，下次打开还记得
@@ -214,13 +222,13 @@ function fold(ids, close) {
 $("fold").onclick = () => fold(GROUPS.map((g) => g[0]), shut.size < GROUPS.length);
 
 function buildTracks() {
-  stars = [];
+  stars = []; wholes = {};
   const box = $("tracks"); box.querySelectorAll(".group").forEach((g) => g.remove()); $("result").hidden = $("dock").hidden = false;
   for (const [id, name, color] of GROUPS) {
-    const head = el("button", { className: "gh", title: "展开或收起" }, el("b", { textContent: name }), el("small"));
+    const head = el("button", { className: "gh", title: "展开或收起" }, el("b", { textContent: name }));
     head.setAttribute("aria-expanded", true); head.onclick = () => fold([id], !shut.has(id));
     const cv = el("canvas"); dragLoop(cv);
-    const g = el("section", { className: "group", id: `g-${id}` }, el("div", { className: "r head" }, head, el("div", { className: "mid" }, cv, el("p", { className: "tip" })), el("div", { className: "ctl" }))); g.style.setProperty("--c", color);
+    const g = el("section", { className: "group", id: `g-${id}` }, el("div", { className: "r head" }, el("div", { className: "who" }, el("span", { className: "gp" }), head), el("div", { className: "mid" }, cv, el("p", { className: "tip" }), el("div", { className: "sum" })))); g.style.setProperty("--c", color);
     box.append(g);
   }
   for (const root of STEMS) { // 一条轨连同它的细分是一整块，renderSounds 决定放进哪一组
@@ -248,8 +256,8 @@ function trackRow(n, depth) {
   n.desc = el("div");
   n.small = el("small");
   const kind = n.parent || n.id === "drums" ? [] : [n.roleSel = roleSelect(`t:${n.id}`, `${n.name}轨`)];
-  n.row = el("div", { className: "r track" }, el("div", { className: "who" }, n.play, el("div", { className: "name" }, el("b", { textContent: n.name }), ...(key ? [el("kbd", { textContent: key, title: `按 ${key} 播放` })] : []), n.small)),
-    n.cv, el("div", { className: "ctl" }, el("span", { className: "center" }, vol), n.muteBtn, best, save, keep, ...kind));
+  n.row = el("div", { className: "r track" }, el("div", { className: "who" }, n.play, n.whole = wholeBtn(), el("div", { className: "name" }, el("b", { textContent: n.name }), ...(key ? [el("kbd", { textContent: key, title: `按 ${key} 播放` })] : []), n.small)),
+    el("div", { className: "mid" }, n.cv, n.facts = el("div")), el("div", { className: "ctl" }, el("span", { className: "center" }, vol), n.muteBtn, best, save, keep, ...kind));
   for (const x of [n.row, n.desc]) x.style.setProperty("--d", depth); n.row.classList.toggle("quiet", n.quiet);
   return n.row;
 }
@@ -285,7 +293,7 @@ function soundList() {
   parsed = { md: desc.md, parts: partsOn, list }; return list;
 }
 // 每种音色占一行，写在它那一轨下面；时间轴上标出它出现的地方
-let icons = [], heads = []; // [按钮, 音色]；组名那一行的 [按钮, 放哪一轨或哪一组]
+let icons = [], heads = [], wholes = {}; // [按钮, 音色]；组名那一行的 [按钮, 放哪一轨或哪一组]
 function renderSounds() {
   icons = []; heads = []; stars = stars.filter(([b]) => b.dataset.track); lanes = [];
   for (const n of all()) n.desc.replaceChildren();
@@ -305,6 +313,21 @@ function renderSounds() {
     const key = `s:${root}|${x.cat}|${x.name}`, auto = roles[`t:${root}`] || roleOf(root, x.cat, x.name);
     sounds.push({ x, root, n, key, auto, role: roles[key] || auto, group: at.group });
   }
+  // 频段是量出来的：和原曲比，它主要占了哪一段
+  const a0 = Math.floor(offset * SR), band = (n, spans) => { const [l, r] = sound(n); return bandOf(l, r, mix.L.subarray(a0, a0 + l.length), mix.R.subarray(a0, a0 + l.length), spans); };
+  const where = (pk) => { // 出现在哪里
+    const { share, spans } = presence(pk, dur); if (share >= 0.7) return "贯穿全曲"; if (!spans.length) return "";
+    const secs = sections.filter((x) => { const a = x.start - offset, b = x.end - offset; return b > a && spans.reduce((t, [s, e]) => t + Math.max(0, Math.min(e, b) - Math.max(s, a)), 0) > (b - a) * 0.3; }).map((x) => x.name.replace(/（.*$/, ""));
+    return secs.length && secs.length <= 4 ? `出现在 ${secs.join("、")}` : `断续出现，约占全曲 ${Math.max(1, Math.round(share * 100))}%`;
+  };
+  const short = (x) => x.name.replace(/[（(].*$/, "").trim();
+  const uses = (list) => { const u = list.map((s) => [short(s.x), s.x.use || purposeOf(s.x.listen)]).filter((x) => x[1]); return u.length === 1 ? u[0][1] : u.map((x) => x.join("：")).join("；"); };
+  const factsOf = (n, list) => { // 一条轨的四项；list 是它下面的音色
+    const top = rootOf(n), kinds = n === top ? top.roles : [top.group].filter((x) => x !== "mix"), use = uses(list) || (USUAL[n.id] ? `一般是${USUAL[n.id]}` : "");
+    n.band ??= band(n);
+    return [["类别", kinds.map((x) => groupOf(x)[1]).join(" + ") || "还没分清", kinds.length === 1 ? groupOf(kinds[0])[2] : ""], ["乐器", list.map((s) => short(s.x)).join("、") || (n.guess ? `${n.name}轨里混进来的声音，说明里没写是什么` : n.name)],
+      ["频段", n.band], ["作用", [where(n.peaks), use].filter(Boolean).join("，") || "说明里没写"]];
+  };
   // 每条轨归哪一组：里面只有一种角色就归它，有几种就放 mix
   const order = (id) => { const i = ROLES.findIndex((g) => g[0] === id); return i < 0 ? 9 : i; };
   for (const root of STEMS) {
@@ -322,6 +345,8 @@ function renderSounds() {
     for (const k of [n, ...under(n)]) { k.color = groupOf(n.group)[2]; k.small.textContent = k.msg || (k.quiet ? "这段里几乎没有" : k === n && extra || k.note); }
     $(`g-${n.group}`).append(n.block);
   }
+  const inside = (n) => { const ids = [n, ...under(n)]; return sounds.filter((s) => ids.includes(s.n)); };
+  for (const n of all()) n.facts.replaceChildren(facts(factsOf(n, inside(n))));
   const tagsOf = (list) => [...ROLES, GROUPS[5]].map(([id, , color]) => ({ color, spans: list.filter((s) => (s.role || "mix") === id).flatMap((s) => s.x.spans || []) })).filter((t) => t.spans.length);
   for (const n of all()) lanes.push({ cv: n.cv, pk: n.peaks, color: n.color, tags: !n.parent && n.roles.length > 1 ? tagsOf(sounds.filter((s) => s.root === n.id)) : null });
   for (const { x, root, n, key, auto, role, group } of [...sounds].sort((a, b) => order(a.role) - order(b.role))) {
@@ -331,11 +356,12 @@ function renderSounds() {
       const cv = el("canvas", { title: "亮的地方是它出现的时间，点一下循环那一段" }); dragLoop(cv, (t) => { const k = x.spans.find(([s, e]) => t >= s && t <= e); if (k) playItem(x, n.id, k); return !!k; });
       lanes.push({ cv, pk: n.peaks, color, spans: x.spans }); mid.append(cv);
     }
-    if (x.listen) mid.append(el("p", { textContent: x.listen }));
+    x.band ??= band(n, x.end ? x.spans : null);
+    mid.append(facts([["类别", role ? groupOf(role)[1] : "还没分清", color], ["频段", x.band], ["声音", x.listen], ["作用", x.use]]));
     const cat = root !== "vocals" && role && role !== roleOf(root, x.cat, x.name) ? ROLE_CAT[role] : group; // 手动改过类别，音色本也跟着改
-    const keep = keepBtn(`${songName}|${x.cat}|${x.name}`, x.name, () => ({ n, cat: bookCat(cat, `${x.cat} ${x.name}`), note: x.listen, span: item === x && loop ? loop : x.end ? [x.start, x.end] : loudestWindow(...pcm(n), 8) }));
+    const keep = keepBtn(`${songName}|${x.cat}|${x.name}`, x.name, () => ({ n, cat: bookCat(cat, `${x.cat} ${x.name}`), note: [x.listen, x.use && `作用：${x.use}`].filter(Boolean).join("\n"), span: item === x && loop ? loop : x.end ? [x.start, x.end] : loudestWindow(...pcm(n), 8) }));
     const kind = root === "drums" ? [] : [roleSelect(key, x.name)]; if (kind[0]) setRole(kind[0], auto);
-    const row = el("div", { className: "r snd" }, el("div", { className: "who" }, b, el("div", { className: "name" }, el("b", { textContent: x.name }), ...(x.pick ? [el("span", { className: "pick", textContent: "值得记", title: "AI 觉得这首歌里最有特点的音色" })] : []), el("small", { textContent: x.end ? `${fmt(offset + x.start)} 到 ${fmt(offset + x.end)}` : "" }))), mid, el("div", { className: "ctl" }, keep, ...kind, ...splice(sampleQuery(x.name))));
+    const row = el("div", { className: "r snd" }, el("div", { className: "who" }, b, el("span", { className: "gap" }), el("div", { className: "name" }, el("b", { textContent: x.name }), ...(x.pick ? [el("span", { className: "pick", textContent: "值得记", title: "AI 觉得这首歌里最有特点的音色" })] : []), el("small", { textContent: x.end ? `${fmt(offset + x.start)} 到 ${fmt(offset + x.end)}` : "" }))), mid, el("div", { className: "ctl" }, keep, ...kind, ...splice(sampleQuery(x.name))));
     row.style.setProperty("--c", color); n.desc.append(row);
   }
   // 几乎没声音、也没有说明的轨收起来
@@ -350,11 +376,12 @@ function renderSounds() {
       title.replaceChildren(...(mixed.length ? mixed.flatMap((x, i) => { const s = el("span", { textContent: groupOf(x)[1] }); s.style.color = groupOf(x)[2]; return i ? [" + ", s] : [s]; }) : [name]));
       tip.textContent = mixed.length ? "这几类声音在同一条轨里，现有的模型拆不开，所以会一起响。波形下面的色条和名字同色，标的是 AI 听出的位置，可能差几秒。" : "模型只按乐器拆，不知道它在歌里是旋律、和声还是效果。有了 AI 说明会自动归类，也可以在右边自己选。";
     } else title.textContent = name;
-    g.querySelector(".gh small").textContent = [...list.map((s) => s.x.name.replace(/[（(].*$/, "")), ...live.filter((n) => !list.some((s) => s.root === n.id)).map((n) => (n.guess ? `${n.name}轨里的声音（猜的）` : n.name))].join("、");
     const pk = live.length > 1 ? live[0].peaks.map((v, i) => Math.max(...live.map((k) => k.peaks[i]))) : live[0].peaks;
     lanes.push({ cv: g.querySelector(".head canvas"), color, pk, tags: id === "mix" ? tagsOf(list) : null });
     const what = live.length > 1 ? `g:${id}` : live[0].id, b = playBtn(title.textContent, () => playTrack(what, pk));
-    heads.push([b, what]); g.querySelector(".head .ctl").replaceChildren(b);
+    heads.push([b, what]); g.querySelector(".gp").replaceChildren(b, wholes[id] ||= wholeBtn());
+    const many = live.length > 1; // 收起时直接看这一行；组里有好几条轨就各写一行
+    g.querySelector(".sum").replaceChildren(...live.map((n) => { const f = factsOf(n, inside(n)).slice(1); return facts(many ? [["轨", n.name], ...f] : f); }));
   }
   const none = [...ROLES.filter((g) => !found.has(g[0])).map((g) => g[1]), ...gone.filter((n) => !gone.includes(stems[n.parent])).map((n) => n.name)];
   $("noSolo").textContent = none.length && desc ? `这首歌里没有明显的：${[...new Set(none)].join("、")}。` : "";
@@ -424,7 +451,7 @@ async function runAi(again) {
   if (!key || !mix) return;
   const run = aiRun = {}, from = pick[0], sec = Math.min(pick[1] - pick[0], AI_MAX), began = Date.now();
   const len = pick[1] - pick[0], heard = `${sec < len - 1 ? `只听了前 ${AI_MAX / 60} 分钟（歌太长）` : len >= mix.dur - 1 ? "听的是整首" : `听的是 ${fmt(pick[0])} 到 ${fmt(pick[1])}`}`;
-  const done = () => { msg.textContent = `说明由 ${P.name} 写，${heard}${desc.parts ? "，另有一版是逐轨听的，右边可以切换" : ""}。时间点和分段是估的，可能差几秒。`; showSections(); if (stems) renderSounds(); };
+  const done = () => { msg.textContent = `说明由 ${P.name} 写，${heard}${desc.parts ? "，另有一版是逐轨听的，右边可以切换" : ""}。时间点和分段是估的，可能差几秒。${/作用[：:]/.test(desc.md) ? "" : "这份是以前写的，没有单独写作用，点「重写说明」会补上（会再收一次费）。"}`; showSections(); if (stems) renderSounds(); };
   const id = aiKey(from, sec);
   $("aiGo").disabled = true;
   let timer;
@@ -553,13 +580,14 @@ function gains() {
     n.kids.forEach((k) => walk(stems[k], v, use && split, heard));
   };
   for (const id of STEMS) walk(stems[id], 1, true, !solo);
-  $("all").disabled = !solo && !all().some((n) => n.mute);
+  $("all").hidden = !all().some((n) => n.mute);
   marks();
 }
 function marks() {
   if (!stems) return;
   for (const [b, id] of [...all().map((n) => [n.play, n.id]), ...heads]) if (b) setIcon(b, playing && !item && solo === id);
   for (const [b, x] of icons) setIcon(b, playing && item === x);
+  for (const b of [$("play"), ...all().map((n) => n.whole), ...Object.values(wholes)]) if (b) setIcon(b, playing && !solo && !item);
 }
 function setSolo(id) { solo = id; gains(); draw(); }
 // 每一轨的播放键：只听它；再点一下暂停
@@ -576,6 +604,12 @@ function playTrack(id, pk = stems[id].peaks) {
     }
   }
   if (!playing) play();
+}
+// 放整首：在单听某一轨时按下，会从同一个位置接着放整首；已经在放整首就暂停
+function playWhole() {
+  if (playing && !solo && !item) { stop(); draw(); return; }
+  if (item) { const p = now(); item = null; setLoop(null); seek(p); } // 之前在循环某条音色
+  setSolo(null); if (!playing) play();
 }
 function playItem(x, id, span) { // span：时间轴上点的那一段，不给就放最清楚的
   if (playing && item === x && !span) { stop(); draw(); return; }
@@ -600,9 +634,9 @@ function play() {
     n.connect(chain.stem[id]); n.start(t0, pos); return n;
   });
   sources[0].onended = () => { if (!loop) { stop(); pos = 0; draw(); } };
-  playing = true; $("play").textContent = "暂停"; marks(); requestAnimationFrame(tick);
+  playing = true; marks(); requestAnimationFrame(tick);
 }
-function stop() { if (playing) pos = Math.max(0, now()); playing = false; killSources(); $("play").textContent = "播放"; marks(); }
+function stop() { if (playing) pos = Math.max(0, now()); playing = false; killSources(); marks(); }
 function seek(t) { const was = playing; stop(); pos = Math.max(0, Math.min(dur - 0.01, t)); if (was) play(); draw(); }
 function setLoop(l, start) {
   const was = playing; stop();
@@ -674,16 +708,16 @@ function seg(id, items, set) {
 seg("band", [["all", "全部", "不过滤"], ["low", "低", "250 Hz 以下：底鼓、贝斯"], ["mid", "中", "250 到 2000 Hz：和弦、人声主体"], ["high", "高", "2000 Hz 以上：镲片、气声、亮的合成器"]], (v) => { band = v; });
 seg("ms", [["all", "全部", "正常立体声"], ["center", "中间", "左右一样的声音：主唱、贝斯、Lead"], ["side", "两侧", "左右不一样的声音：铺底、叠加的合成器、混响。单声道的声音会变安静"]], (v) => { ms = v; });
 dragLoop($("line"));
-$("play").onclick = () => (playing ? (stop(), draw()) : play());
-$("all").onclick = () => { for (const n of all()) n.mute = false; if (item) { item = null; setLoop(null); } setSolo(null); };
+$("play").dataset.what = "整首"; $("play").onclick = playWhole;
+$("all").onclick = () => { for (const n of all()) n.mute = false; gains(); };
 $("unloop").onclick = () => { const p = now(); item = null; setLoop(null); seek(p); };
 addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.type !== "range")) return;
   if (inBook()) { if (e.code === "Space" && e.target.tagName !== "BUTTON") { e.preventDefault(); book.space(); } return; }
   if (!stems) { if (e.code === "Space" && cur && e.target.tagName !== "BUTTON") { e.preventDefault(); toggleSong(cur); } return; }
-  if (e.code === "Space") { e.preventDefault(); $("play").click(); }
+  if (e.code === "Space") { e.preventDefault(); if (playing) { stop(); draw(); } else play(); }
   else if (e.key >= "1" && e.key <= "6") playTrack(KEYS[e.key - 1]);
-  else if (e.key === "0") $("all").click();
+  else if (e.key === "0") playWhole();
 });
 /* ---------- 当前歌曲 ---------- */
 // o: { t 歌名, a 歌手, p 插件的分析 }

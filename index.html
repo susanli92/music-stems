@@ -64,17 +64,19 @@ canvas { display:block; width:100%; cursor:pointer; touch-action:none; }
 #result { margin-top:22px; }
 #resTop { margin-bottom:10px; min-height:34px; } .seg2 { display:inline-flex; gap:4px; }
 /* 轨和底部时间线共用的三栏：左右两栏宽度固定，中间的时间轴才对得齐 */
-.r { display:grid; grid-template-columns:236px minmax(0,1fr) 148px; column-gap:14px; align-items:center; }
+.r { display:grid; grid-template-columns:290px minmax(0,1fr) 148px; column-gap:14px; align-items:center; }
 #tracks { position:relative; }
-.playhead { position:absolute; top:0; bottom:0; left:250px; right:162px; pointer-events:none; z-index:2; } .playhead i { position:absolute; top:0; bottom:0; left:0; width:2px; margin-left:-1px; background:#f3ede3; }
+.playhead { position:absolute; top:0; bottom:0; left:304px; right:162px; pointer-events:none; z-index:2; } .playhead i { position:absolute; top:0; bottom:0; left:0; width:2px; margin-left:-1px; background:#f3ede3; }
 #tracks .playhead i { opacity:.55; }
 .group { border-top:1px solid var(--line); padding:4px 0 10px; } .group.shut { padding-bottom:4px; } .group.shut > :not(.head) { display:none; }
-.head { min-height:46px; } .head canvas { height:36px; display:none; } .shut .head canvas { display:block; } .shut .head .tip,.group:not(.shut) .head .ctl { display:none; } .tip { font-size:12.5px; line-height:1.4; color:var(--dim); margin:0; }
+.head { min-height:46px; align-items:start; padding-top:4px; } .head canvas { height:36px; display:none; } .shut .head canvas { display:block; } .shut .head .tip,.group:not(.shut) .sum { display:none; } .sum .facts > span:last-child { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; } .gp { display:flex; gap:8px; }
+.facts { display:flex; flex-wrap:wrap; gap:1px 16px; margin:4px 0 0; padding-left:6px; font-size:13px; line-height:1.5; color:#cfc6b8; } .facts i { font-style:normal; color:var(--dim); margin-right:6px; }
+.whole { border-color:var(--dim); color:var(--ink); } .whole.on { background:var(--ink); color:var(--bg); } .gap { width:44px; flex:none; } .tip { font-size:12.5px; line-height:1.4; color:var(--dim); margin:0; }
 .gh { display:grid; grid-template-columns:20px minmax(0,1fr); align-items:center; width:100%; border:0; padding:4px 0; text-align:left; } .gh:hover { background:var(--panel); }
 .gh::before { content:""; grid-row:1; border:5px solid transparent; border-left:7px solid var(--c); border-right:0; justify-self:start; margin-left:4px; } .gh[aria-expanded=true]::before { transform:rotate(90deg); }
-.gh b { font-size:17px; line-height:1.4; color:var(--c); font-weight:650; } .gh small { display:none; grid-column:2; color:var(--dim); font-size:12.5px; line-height:1.35; overflow:hidden; text-overflow:ellipsis; } .shut .gh small { display:block; }
-.track { padding:5px 0; } .track canvas { height:calc(48px - var(--d) * 6px); }
-.who { display:flex; gap:10px; align-items:center; min-width:0; padding-left:calc(var(--d,0) * 16px); }
+.gh b { font-size:17px; line-height:1.4; color:var(--c); font-weight:650; } .gh b { white-space:normal; }
+.track { padding:5px 0 7px; align-items:start; } .track canvas { height:calc(48px - var(--d) * 6px); }
+.who { display:flex; gap:10px; align-items:center; min-width:0; } .who .name { padding-left:calc(var(--d,0) * 14px); } #tracks .who { gap:8px; }
 .track.off canvas,.track.off .name { opacity:.35; } .track.quiet .name { opacity:.55; }
 .pl { width:36px; height:36px; font-size:13px; border-color:var(--c); color:var(--c); } .pl:hover { background:color-mix(in srgb,var(--c) 18%,transparent); } .pl.on { background:var(--c); color:#1a1713; }
 .name { min-width:0; line-height:1.4; } .name b { font-weight:600; } .name small { display:block; color:var(--dim); font-size:12.5px; line-height:1.35; }
@@ -82,8 +84,8 @@ kbd { font:11px/1 inherit; color:var(--dim); border:1px solid var(--line); borde
 .ctl { display:flex; flex-wrap:wrap; gap:5px 4px; align-items:center; } .ctl button:not(.pl) { flex:1; padding:1px 0; font-size:12.5px; border-radius:6px; } button[aria-pressed=true] { background:var(--ink); color:var(--bg); }
 .ctl .role { width:100%; min-width:0; padding:1px 4px; font-size:12.5px; border-radius:6px; }
 .center { position:relative; display:flex; width:100%; } .center input { width:100%; margin:0; height:16px; position:relative; } .center::before { content:""; position:absolute; left:50%; top:0; bottom:0; width:2px; margin-left:-1px; background:var(--dim); opacity:.6; }
-.snd { align-items:start; padding:5px 0; } .snd .who { align-items:flex-start; padding-left:calc(var(--d,0) * 16px + 6px); } .snd .pl { width:28px; height:28px; font-size:11px; } .snd b { font-size:13.5px; color:var(--c); font-weight:500; }
-.snd canvas { height:22px; margin-top:3px; } .snd p { margin:4px 0 0; font-size:13.5px; line-height:1.5; color:#cfc6b8; max-width:80ch; }
+.snd { align-items:start; padding:5px 0; } .snd .who { align-items:flex-start; } .snd .pl { width:28px; height:28px; font-size:11px; margin:0 4px; } .snd b { font-size:13.5px; color:var(--c); font-weight:500; }
+.snd canvas { height:22px; margin-top:3px; } .snd .facts { max-width:90ch; }
 .find { font-size:12.5px; white-space:nowrap; color:var(--dim); line-height:28px; } .find:hover { color:var(--ink); }
 .sections { position:relative; height:24px; } #secPick { margin-top:12px; }
 .sections button { position:absolute; top:0; bottom:0; border:0; border-right:2px solid var(--bg); border-radius:4px; padding:0 5px; text-align:left; overflow:hidden; text-overflow:ellipsis; font-size:12px; font-weight:600; line-height:24px; background:color-mix(in srgb,var(--c) 30%,var(--panel)); } .sections button:disabled { opacity:1; }
@@ -171,7 +173,7 @@ textarea { font:inherit; background:var(--bg); border:1px solid var(--line); bor
 
   <section id="result" hidden>
     <div class="row" id="resTop"><button id="fold">全部收起</button><span class="dim small grow" id="noSolo"></span>
-      <button id="deep" hidden>逐轨精听（更贵）</button><span class="seg2" id="views" hidden><button value="whole">听整首的说明</button><button value="parts">逐轨听的说明</button></span></div>
+      <span class="dim small">前面两个键：彩色的只听这一轨，白色的放整首</span><button id="deep" hidden>逐轨精听（更贵）</button><span class="seg2" id="views" hidden><button value="whole">听整首的说明</button><button value="parts">逐轨听的说明</button></span></div>
     <div id="tracks"><div class="playhead"><i></i></div></div>
   </section>
 
@@ -189,17 +191,17 @@ textarea { font:inherit; background:var(--bg); border:1px solid var(--line); bor
 <div id="toast" role="status" hidden></div>
 <div id="dock" hidden><div class="in">
   <div class="r">
-    <div class="who"><button class="main" id="play">播放</button><span id="time"></span></div>
+    <div class="who"><button class="ico main" id="play" title="放整首"></button><span id="time"></span></div>
     <div><div class="sections" id="secDock" hidden></div><canvas id="line" title="点一下跳到这里，拖动选一段循环"></canvas></div>
     <label class="small vol">音量 <input type="range" class="volume" min="0" max="1" step="0.01" aria-label="总音量"></label>
     <div class="playhead"><i></i></div>
   </div>
-  <div class="row" id="more"><button id="all">听完整的</button><button id="unloop" disabled>取消循环</button>
+  <div class="row" id="more"><button id="all" hidden>取消所有静音</button><button id="unloop" disabled>取消循环</button>
     <span class="row"><span class="dim">频段</span><span class="seg" id="band"></span></span>
     <span class="row"><span class="dim">位置</span><span class="seg" id="ms"></span></span><span class="dim" id="secNow"></span></div>
 </div></div>
 <!-- 带版本号，更新后浏览器不会新旧文件混用；改版本时一起改 -->
-<script type="importmap">{ "imports": { "./dsp.js": "./dsp.js?v=1.1.0", "./library.js": "./library.js?v=1.1.0", "./spotify.js": "./spotify.js?v=1.1.0", "./ai.js": "./ai.js?v=1.1.0", "./book.js": "./book.js?v=1.1.0" } }</script>
-<script type="module" src="app.js?v=1.1.0"></script>
+<script type="importmap">{ "imports": { "./dsp.js": "./dsp.js?v=1.2.0", "./library.js": "./library.js?v=1.2.0", "./spotify.js": "./spotify.js?v=1.2.0", "./spec.js": "./spec.js?v=1.2.0", "./ai.js": "./ai.js?v=1.2.0", "./book.js": "./book.js?v=1.2.0" } }</script>
+<script type="module" src="app.js?v=1.2.0"></script>
 </body>
 </html>
