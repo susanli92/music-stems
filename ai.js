@@ -5,7 +5,7 @@ export const PROVIDERS = {
   doubao: { name: "豆包", model: "doubao-seed-2-2-turbo-261215" },
 };
 
-// 和 ai-filter.js 的 PROD_SYSTEM 一样，只多了时间点。那边改了，这里也要跟着改
+// 最初抄自 Spicetify 插件 ai-filter.js 的 PROD_SYSTEM，多了时间点、结构和「值得记」。现在两边各改各的
 const SYSTEM = [
   "你是一位资深音乐制作人和音色设计师，擅长听出一首歌里每个声部用了什么乐器、什么音色。",
   "请从头到尾听完这首歌，逐类列出用到的音色和乐器。只分析音色乐器，不要写曲风总结、和弦进行、编曲结构、混音评价或制作建议。",

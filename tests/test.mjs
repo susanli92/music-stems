@@ -1,8 +1,8 @@
-// 「拆开听」网页的计算部分，以及插件带过去的链接能不能解开
+// 「拆开听」的计算部分，以及 Spicetify 插件带过来的链接能不能解开
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import * as D from "../stems/dsp.js";
-import * as S from "../stems/spec.js";
+import * as D from "../dsp.js";
+import * as S from "../spec.js";
 
 for (const len of [1000, D.SEG, D.SEG + 1, D.STRIDE * 2 + 5000, D.SEG * 3]) {
   const L = Float32Array.from({ length: len }, (_, i) => Math.sin(i / 50)), R = L.map((x) => -x / 2);
@@ -34,7 +34,7 @@ const ai = "### 鼓\n- **厚实短尾底鼓（Sampled Acoustic Kick）**：低�
 const pa = D.splitAnalysis(ai);
 assert.deepEqual(pa.drums, [{ cat: "鼓", text: "厚实短尾底鼓（Sampled Acoustic Kick）：低频圆厚。（不确定）", name: "厚实短尾底鼓（Sampled Acoustic Kick）", listen: "低频圆厚。（不确定）", start: 62, end: 69, spans: [[62, 69]] }]);
 assert.deepEqual(D.splitAnalysis("### Pad\n- **铺底**：宽 [1:02-1:09, 0:32-1:04、2:10-2:40]").other[0].spans, [[62, 69], [32, 64], [130, 160]]);
-const { trackPrompt } = await import("../stems/ai.js"), heads = (t) => trackPrompt(t).split("\n").filter((x) => x.startsWith("### ")).map((x) => x.slice(4).split("（")[0]);
+const { trackPrompt } = await import("../ai.js"), heads = (t) => trackPrompt(t).split("\n").filter((x) => x.startsWith("### ")).map((x) => x.slice(4).split("（")[0]);
 assert.deepEqual([heads("drums"), heads("other"), heads("bass"), /一个「### 结构」/.test(trackPrompt("other"))], [["鼓"], ["Lead", "Chord", "Pad", "FX", "其他"], ["Bass"], false]);
 assert.deepEqual(pa.other.map((x) => [x.cat, x.start, x.end]), [["Pad", 5, 11]]); // 结构不能混进音色
 const secs = D.parseSections(ai, 30);
@@ -45,18 +45,15 @@ const sn = D.snapSections(song, song, secs);
 assert.ok(Math.abs(sn[1].start - 9.5) < 0.25 && Math.abs(sn[2].start - 19.8) < 0.25 && sn[0].end === sn[1].start && sn[2].end === 30, JSON.stringify(sn));
 const flat = song.map((_, i) => Math.sin(i / 30) * 0.2);
 assert.deepEqual(D.snapSections(flat, flat, secs).map((x) => x.start), [0, 8, 21]); // 没有变化就不动
-const lines = (f, n) => readFileSync(new URL(f, import.meta.url), "utf8").match(new RegExp(`const ${n} = \\[\\n([\\s\\S]*?)\\n\\s*\\]\\.join`))[1].split("\n").map((x) => x.trim());
-const mine = lines("../stems/ai.js", "SYSTEM"), diff = lines("../ai-filter.js", "PROD_SYSTEM").filter((x) => !mine.includes(x));
-assert.ok(diff.length <= 2, "插件的 PROD_SYSTEM 改了，stems/ai.js 也要改：\n" + diff.join("\n"));
 assert.deepEqual(["厚实短尾底鼓（Sampled Acoustic Kick）", "细沙锤（Soft Shaker）（不确定）", "808 Bass", "Rhodes 类电钢琴（Electric Piano / Rhodes）", "底鼓"].map(D.sampleQuery), ["Sampled Acoustic Kick", "Soft Shaker", "808 Bass", "Electric Piano", ""]);
 console.log("AI NOTES ok");
 
 /* 音色本：截哪几秒、分类、搜索、AI 标的「值得记」 */
-const B = await import("../stems/book.js");
+const B = await import("../book.js");
 {
   const pk = D.splitAnalysis("### Lead\n- ★ **亮锯齿 Lead（Supersaw Lead）**：宽 [0:05-0:11]\n- **★ 拨奏（Synth Pluck）**：短\n- **普通（Pad）**：软").other;
   assert.deepEqual(pk.map((x) => [x.name, !!x.pick, x.start]), [["亮锯齿 Lead（Supersaw Lead）", true, 5], ["拨奏（Synth Pluck）", true, undefined], ["普通（Pad）", false, undefined]]);
-  assert.ok(/★/.test(readFileSync(new URL("../stems/ai.js", import.meta.url), "utf8")) && !/★/.test(trackPrompt("other")));
+  assert.ok(/★/.test(readFileSync(new URL("../ai.js", import.meta.url), "utf8")) && !/★/.test(trackPrompt("other")));
   assert.deepEqual([B.bookCat("rest", "拨奏"), B.bookCat("lead", "Synth Pluck"), B.bookCat("bass", "Pluck Bass"), B.bookCat("pad", "x")], ["pluck", "pluck", "bass", "pad"]);
   assert.deepEqual(B.clipRange(q, q, [3, 9]), [3, 9]);
   const [s, e] = B.clipRange(q, q, [2, 29]); assert.ok(Math.abs(s - 12) < 0.3 && Math.abs(e - s - 8) < 1e-9, `${s} ${e}`); // 太长就取最响的 8 秒
@@ -103,7 +100,7 @@ assert.deepEqual([put("vocals", "人声", "高音区假声和声"), put("vocals"
 console.log("SPLIT2 ok");
 
 /* 本地音乐匹配和标签 */
-const L = await import("../stems/library.js");
+const L = await import("../library.js");
 const mk = (path, title, artist) => { const file = path.split("/").pop(), g = L.fromName(file); return { path, file, title: title ?? g.title, artist: artist ?? g.artist }; };
 const lib = [mk("周杰伦/叶惠美/03. 晴天.flac", "晴天", "周杰伦"), mk("Kungs - Light Me Up.mp3"), mk("x/Light Me Up (Someone Remix).mp3", "Light Me Up (Someone Remix)", "Kungs, PNAU"),
   mk("Daft Punk - One More Time.mp3"), mk("ABBA - Happy.mp3"), mk("晴天 (Live).mp3", "晴天 (Live)", "周杰伦")];
@@ -143,8 +140,8 @@ const tr = L.folderTree([{ path: "华语/A/1.mp3" }, { path: "华语/B/2.mp3" },
 assert.deepEqual(tr.map((x) => [x.name, x.count, x.kids.length]).sort(), [["Disc 10", 1, 0], ["Disc 2", 1, 0], ["华语", 2, 2]]);
 console.log("LIBRARY ok");
 
-/* 网页文件的版本号要和插件一致，否则浏览器会用到旧文件 */
-const ver = readFileSync(new URL("../ai-filter.js", import.meta.url), "utf8").match(/const VERSION = "([^"]+)"/)[1];
-const vs = ["index.html", "worker.js"].flatMap((f) => readFileSync(new URL(`../stems/${f}`, import.meta.url), "utf8").match(/\?v=[\d.]+/g));
-assert.ok(vs.length === 8 && vs.every((v) => v === `?v=${ver}`), `stems/index.html 和 worker.js 的 ?v= 要改成 ${ver}`);
+/* 网页文件的版本号要一致，否则浏览器会用到旧文件 */
+const ver = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+const vs = ["index.html", "worker.js"].flatMap((f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8").match(/\?v=[\d.]+/g));
+assert.ok(vs.length === 8 && vs.every((v) => v === `?v=${ver}`), `index.html 和 worker.js 的 ?v= 要改成 ${ver}`);
 console.log("PAGE VERSION ok");
