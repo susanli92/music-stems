@@ -4,6 +4,7 @@ import { bandOf } from "./spec.js";
 import * as Sp from "./spotify.js";
 import { PROVIDERS, describeSong } from "./ai.js";
 import { createBook, makeSound, clipRange, cut, bookCat } from "./book.js";
+import { createLearn } from "./learn.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -389,8 +390,8 @@ function renderSounds() {
 }
 
 // Splice 没有让网页直接用的接口（官方 MCP 不允许跨站请求），所以带着英文名打开它的搜索页，在那边试听
-function splice(q, text = "Splice 找类似 ↗") {
-  return q ? [el("a", { className: "find", target: "splice", rel: "noopener", textContent: text, title: `在 Splice 搜 ${q}`, href: `https://splice.com/sounds/search/samples?filepath=${encodeURIComponent(q)}` })] : [];
+function splice(q, text = "Splice 找类似 ↗", more = "") {
+  return q ? [el("a", { className: "find", target: "splice", rel: "noopener", textContent: text, title: `在 Splice 搜 ${q}`, href: `https://splice.com/sounds/search/samples?filepath=${encodeURIComponent(q)}${more}` })] : [];
 }
 
 /* ---------- 音色本 ---------- */
@@ -415,12 +416,23 @@ function keepBtn(src, name, what) {
     try {
       const { n, cat, note, span } = what(), [l, r] = pcm(n), at = clipRange(l, r, span), inSong = at.map((t) => t + offset);
       await book.add(makeSound({ src, name, cat, note, song: songName, at: inSong[0], track: n.id, solo: cut(l, r, at), full: cut(mix.L, mix.R, inSong) }));
-      toast(`已存进音色本：${name}`, ["去看看", () => showBook(true)]);
+      toast(`已存进音色本：${name}`, ["去看看", () => { bookPage(false); showBook(true); }]);
     } catch (e) { toast(e?.name === "QuotaExceededError" ? "没存成，硬盘空间不够了" : "没存成，再试一次"); }
     b.disabled = false;
   };
   stars.push([b, src]); paintStar(stars.at(-1)); return b;
 }
+// 音色本里两页：自己的收藏，和内置的「认识音色」
+const learn = createLearn({ $, el, splice });
+function bookPage(on) {
+  if (on) book.stop();
+  $("learn").hidden = !on; $("mine").hidden = on;
+  $("navLearn").setAttribute("aria-pressed", on); $("navMine").setAttribute("aria-pressed", !on);
+  localStorage.setItem("stems:bookPage", on ? "learn" : "mine");
+  if (on) learn.render(); else book.render();
+}
+$("navMine").onclick = () => bookPage(false); $("navLearn").onclick = () => bookPage(true);
+bookPage(localStorage.getItem("stems:bookPage") === "learn");
 const inBook = () => document.body.classList.contains("inbook");
 function showBook(on) {
   if (on === inBook()) return;
@@ -713,7 +725,7 @@ $("all").onclick = () => { for (const n of all()) n.mute = false; gains(); };
 $("unloop").onclick = () => { const p = now(); item = null; setLoop(null); seek(p); };
 addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.type !== "range")) return;
-  if (inBook()) { if (e.code === "Space" && e.target.tagName !== "BUTTON") { e.preventDefault(); book.space(); } return; }
+  if (inBook()) { if (e.code === "Space" && $("learn").hidden && e.target.tagName !== "BUTTON") { e.preventDefault(); book.space(); } return; }
   if (!stems) { if (e.code === "Space" && cur && e.target.tagName !== "BUTTON") { e.preventDefault(); toggleSong(cur); } return; }
   if (e.code === "Space") { e.preventDefault(); if (playing) { stop(); draw(); } else play(); }
   else if (e.key >= "1" && e.key <= "6") playTrack(KEYS[e.key - 1]);
