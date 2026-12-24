@@ -105,9 +105,12 @@ kbd { font:11px/1 inherit; color:var(--dim); border:1px solid var(--line); borde
 .bkw { position:relative; } .bkw canvas { height:36px; cursor:default; } .bkw i { position:absolute; top:0; bottom:0; width:2px; background:var(--ink); }
 .bkc { display:flex; flex-wrap:wrap; gap:6px; } .bkc button { padding:3px 10px; font-size:13px; } .bkc .find { white-space:normal; line-height:1.4; flex-basis:100%; overflow-wrap:anywhere; }
 .bkf { display:grid; grid-template-columns:2fr 1fr 2fr; gap:12px; padding:14px 0; border-top:1px solid var(--line); } .bkf label { display:grid; gap:4px; font-size:13px; color:var(--dim); min-width:0; } .bkf input,.bkf select,.bkf textarea { width:100%; font-size:15px; color:var(--ink); } .bkf .wide { grid-column:1/-1; }
+#bkNav { gap:8px; margin-bottom:18px; } #lnTop { gap:6px 14px; } #lnTabs { gap:6px; } #lnTabs button { padding:3px 12px; } #lnQ { min-width:200px; }
+.lnTip { margin:18px 0 -8px; } .lnNote { margin:0 0 6px; max-width:75ch; } .lnRows { list-style:none; margin:0; padding:0; }
+.ln { display:grid; grid-template-columns:290px minmax(0,1fr) 220px; gap:2px 18px; align-items:baseline; padding:8px 0; border-top:1px solid var(--line); } .ln b { font-weight:600; margin-right:10px; } .ln span { color:var(--dim); font-size:13.5px; } .ln p { margin:0; font-size:14px; color:#cfc6b8; } .ln.top b { color:var(--c); } .ln .find { line-height:1.6; white-space:normal; }
 textarea { font:inherit; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:6px 10px; resize:vertical; }
 @media (max-width:760px) {
-  .bk,.bkf { grid-template-columns:minmax(0,1fr); } #toast { bottom:260px; width:max-content; }
+  .bk,.bkf,.ln { grid-template-columns:minmax(0,1fr); } #toast { bottom:260px; width:max-content; }
   main { padding:24px 16px; } body { padding-bottom:270px; }
   #browser { grid-template-columns:minmax(0,1fr); } #side { height:auto; border-right:0; border-bottom:1px solid var(--line); padding:0 0 8px; } #dirs { max-height:170px; }
   .r { grid-template-columns:minmax(0,1fr); row-gap:6px; } .playhead { left:0; right:0; } .ctl { max-width:none; } .center { flex:1 1 90px; width:auto; } .group { padding-bottom:12px; }
@@ -123,11 +126,15 @@ textarea { font:inherit; background:var(--bg); border:1px solid var(--line); bor
   <nav class="row" id="tabs" aria-label="页面"><button id="tabSong" aria-pressed="true">听歌、拆歌</button><button id="tabBook" aria-pressed="false">音色本</button></nav>
 
   <section id="bookView" hidden>
-    <div id="bkEmpty"><p>还没有收藏音色。</p><p class="dim">回到「听歌、拆歌」，分析一首歌，听到喜欢的音色就点它右边的「收藏」。那几秒声音、名称和说明会存到这里，以后可以按类别放在一起对比，也可以拿英文名去 Splice 找类似的素材。</p></div>
+    <nav class="row" id="bkNav" aria-label="音色本"><button id="navMine">我的收藏</button><button id="navLearn">认识音色</button></nav>
+    <div id="learn" hidden><div class="row" id="lnTop"><div class="row" id="lnTabs"></div><input type="search" class="grow" id="lnQ" placeholder="搜全部：中文、英文或听感，比如 温暖" aria-label="搜音色分类"></div><div id="lnList"></div></div>
+    <div id="mine">
+    <div id="bkEmpty"><p>还没有收藏音色。</p><p class="dim">回到「听歌、拆歌」，分析一首歌，听到喜欢的音色就点它右边的「收藏」。那几秒声音、名称和说明会存到这里，以后可以按类别放在一起对比，也可以拿英文名去 Splice 找类似的素材。</p><p class="dim">想先学有哪些音色，点上面的「认识音色」。</p></div>
     <div id="bkTop"><div class="row" id="bkCats"></div>
       <div class="row"><input type="search" class="grow" id="bkQ" placeholder="搜音色、说明或歌名" aria-label="搜音色本"><button id="bkTour" title="把下面列出来的音色按顺序各放一遍">挨个听一遍</button>
         <label class="small vol">音量 <input type="range" class="volume" min="0" max="1" step="0.01" aria-label="音量"></label></div></div>
     <div id="bkList"></div>
+    </div>
   </section>
 
   <div id="songView">
@@ -201,7 +208,7 @@ textarea { font:inherit; background:var(--bg); border:1px solid var(--line); bor
     <span class="row"><span class="dim">位置</span><span class="seg" id="ms"></span></span><span class="dim" id="secNow"></span></div>
 </div></div>
 <!-- 带版本号，更新后浏览器不会新旧文件混用；改版本时一起改 -->
-<script type="importmap">{ "imports": { "./dsp.js": "./dsp.js?v=1.2.0", "./library.js": "./library.js?v=1.2.0", "./spotify.js": "./spotify.js?v=1.2.0", "./spec.js": "./spec.js?v=1.2.0", "./ai.js": "./ai.js?v=1.2.0", "./book.js": "./book.js?v=1.2.0" } }</script>
-<script type="module" src="app.js?v=1.2.0"></script>
+<script type="importmap">{ "imports": { "./dsp.js": "./dsp.js?v=1.3.0", "./library.js": "./library.js?v=1.3.0", "./spotify.js": "./spotify.js?v=1.3.0", "./spec.js": "./spec.js?v=1.3.0", "./ai.js": "./ai.js?v=1.3.0", "./book.js": "./book.js?v=1.3.0", "./learn.js": "./learn.js?v=1.3.0" } }</script>
+<script type="module" src="app.js?v=1.3.0"></script>
 </body>
 </html>

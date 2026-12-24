@@ -160,8 +160,18 @@ const tr = L.folderTree([{ path: "华语/A/1.mp3" }, { path: "华语/B/2.mp3" },
 assert.deepEqual(tr.map((x) => [x.name, x.count, x.kids.length]).sort(), [["Disc 10", 1, 0], ["Disc 2", 1, 0], ["华语", 2, 2]]);
 console.log("LIBRARY ok");
 
+/* 认识音色 */
+const { LEARN, searchLearn } = await import("../learn.js");
+const learned = LEARN.flatMap((d) => d.groups.flatMap((g) => g.items));
+assert.ok(learned.length > 140 && learned.every((x) => x.en && x.zh && x.text && /^[a-z0-9 ]+$/.test(x.q)), "每条都要有英文、中文、特征和 Splice 搜索词");
+for (const d of LEARN) for (const g of d.groups) assert.equal(new Set(g.items.map((x) => x.en)).size, g.items.length, `${g.name} 里有重复的`);
+assert.deepEqual(searchLearn("", "play").map((d) => d.id), ["play"]);
+assert.ok(searchLearn("reese", "role").some((d) => d.id === "timbre")); // 搜索跨类别
+assert.equal(searchLearn("没有这种", "role").length, 0);
+console.log("LEARN ok");
+
 /* 网页文件的版本号要一致，否则浏览器会用到旧文件 */
 const ver = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const vs = ["index.html", "worker.js"].flatMap((f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8").match(/\?v=[\d.]+/g));
-assert.ok(vs.length === 9 && vs.every((v) => v === `?v=${ver}`), `index.html 和 worker.js 的 ?v= 要改成 ${ver}`);
+assert.ok(vs.length === 10 && vs.every((v) => v === `?v=${ver}`), `index.html 和 worker.js 的 ?v= 要改成 ${ver}`);
 console.log("PAGE VERSION ok");
