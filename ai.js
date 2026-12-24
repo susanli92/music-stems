@@ -30,7 +30,7 @@ const SYSTEM = [
 ].join("\n");
 
 // 逐轨精听用：只问这一轨可能有的几类
-const TRACKS = { drums: ["鼓", "鼓"], vocals: ["人声", "人声"], bass: ["贝斯", "Bass"], guitar: ["吉他", "Lead|Chord|Pad|其他"], piano: ["钢琴和电钢琴", "Lead|Chord|Pad|其他"], other: ["其他乐器（去掉鼓、人声、贝斯、吉他、钢琴之后剩下的，主要是合成器、弦乐、管乐、音效）", "Lead|Chord|Pad|FX|其他"] };
+const TRACKS = { drums: ["鼓", "鼓"], vocals: ["人声", "人声"], bass: ["贝斯", "Bass"], guitar: ["吉他", "Lead|Chord|Pad|FX|其他"], piano: ["钢琴和电钢琴", "Lead|Chord|Pad|FX|其他"], other: ["其他乐器（去掉鼓、人声、贝斯、吉他、钢琴之后剩下的，主要是合成器、弦乐、管乐、音效）", "Lead|Chord|Pad|FX|其他"] };
 export function trackPrompt(track) {
   const [name, cats] = TRACKS[track], keep = new RegExp(`^### (${cats})(（|$)`);
   return [

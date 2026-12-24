@@ -69,7 +69,7 @@ canvas { display:block; width:100%; cursor:pointer; touch-action:none; }
 .playhead { position:absolute; top:0; bottom:0; left:250px; right:162px; pointer-events:none; z-index:2; } .playhead i { position:absolute; top:0; bottom:0; left:0; width:2px; margin-left:-1px; background:#f3ede3; }
 #tracks .playhead i { opacity:.55; }
 .group { border-top:1px solid var(--line); padding:4px 0 10px; } .group.shut { padding-bottom:4px; } .group.shut > :not(.head) { display:none; }
-.head { min-height:46px; } .head canvas { height:34px; display:none; } .shut .head canvas { display:block; } .shut .head .tip,.group:not(.shut) .head .ctl { display:none; } .tip { font-size:12.5px; line-height:1.4; color:var(--dim); margin:0; }
+.head { min-height:46px; } .head canvas { height:36px; display:none; } .shut .head canvas { display:block; } .shut .head .tip,.group:not(.shut) .head .ctl { display:none; } .tip { font-size:12.5px; line-height:1.4; color:var(--dim); margin:0; }
 .gh { display:grid; grid-template-columns:20px minmax(0,1fr); align-items:center; width:100%; border:0; padding:4px 0; text-align:left; } .gh:hover { background:var(--panel); }
 .gh::before { content:""; grid-row:1; border:5px solid transparent; border-left:7px solid var(--c); border-right:0; justify-self:start; margin-left:4px; } .gh[aria-expanded=true]::before { transform:rotate(90deg); }
 .gh b { font-size:17px; line-height:1.4; color:var(--c); font-weight:650; } .gh small { display:none; grid-column:2; color:var(--dim); font-size:12.5px; line-height:1.35; overflow:hidden; text-overflow:ellipsis; } .shut .gh small { display:block; }
@@ -80,6 +80,7 @@ canvas { display:block; width:100%; cursor:pointer; touch-action:none; }
 .name { min-width:0; line-height:1.4; } .name b { font-weight:600; } .name small { display:block; color:var(--dim); font-size:12.5px; line-height:1.35; }
 kbd { font:11px/1 inherit; color:var(--dim); border:1px solid var(--line); border-radius:4px; padding:2px 5px; margin-left:8px; }
 .ctl { display:flex; flex-wrap:wrap; gap:5px 4px; align-items:center; } .ctl button:not(.pl) { flex:1; padding:1px 0; font-size:12.5px; border-radius:6px; } button[aria-pressed=true] { background:var(--ink); color:var(--bg); }
+.ctl .role { width:100%; min-width:0; padding:1px 4px; font-size:12.5px; border-radius:6px; }
 .center { position:relative; display:flex; width:100%; } .center input { width:100%; margin:0; height:16px; position:relative; } .center::before { content:""; position:absolute; left:50%; top:0; bottom:0; width:2px; margin-left:-1px; background:var(--dim); opacity:.6; }
 .snd { align-items:start; padding:5px 0; } .snd .who { align-items:flex-start; padding-left:calc(var(--d,0) * 16px + 6px); } .snd .pl { width:28px; height:28px; font-size:11px; } .snd b { font-size:13.5px; color:var(--c); font-weight:500; }
 .snd canvas { height:22px; margin-top:3px; } .snd p { margin:4px 0 0; font-size:13.5px; line-height:1.5; color:#cfc6b8; max-width:80ch; }
@@ -182,7 +183,7 @@ textarea { font:inherit; background:var(--bg); border:1px solid var(--line); bor
       <div class="row"><input type="text" class="grow" id="cid" placeholder="Client ID" autocomplete="off" spellcheck="false" aria-label="Client ID"><button class="main" id="spLogin">连接 Spotify</button></div></div>
     <div id="spOn" class="row" hidden><span class="grow">已连接 Spotify</span><button id="spOut">断开</button></div>
   </div></details>
-  <p class="dim small" style="margin-top:26px">都是在你电脑上运行的开源模型：先用 Meta 的 <a href="https://github.com/facebookresearch/demucs">HT-Demucs 6s</a> 拆成 6 轨，再用 <a href="https://huggingface.co/b33zy/drumsep-v2-onnx">DrumSep v2</a> 拆鼓、<a href="https://github.com/Anjok07/ultimatevocalremovergui">UVR</a> 的 Karaoke 2 拆主唱与和声。短镲和长镲是按每一下的长短自动分的，会有分错的。钢琴轨最容易混进别的声音。</p>
+  <p class="dim small" style="margin-top:26px">都是在你电脑上运行的开源模型：先用 Meta 的 <a href="https://github.com/facebookresearch/demucs">HT-Demucs 6s</a> 拆成 6 轨，再用 <a href="https://huggingface.co/b33zy/drumsep-v2-onnx">DrumSep v2</a> 拆鼓、<a href="https://github.com/Anjok07/ultimatevocalremovergui">UVR</a> 的 Karaoke 2 拆主唱与和声。短镲和长镲是按每一下的长短自动分的，会有分错的。钢琴轨最容易混进别的声音。模型是按乐器拆的，鼓、低音、和声、旋律、效果这几类由 AI 说明来判断，分错了可以在每一行右边改。</p>
   </div>
 </main>
 <div id="toast" role="status" hidden></div>
@@ -198,7 +199,7 @@ textarea { font:inherit; background:var(--bg); border:1px solid var(--line); bor
     <span class="row"><span class="dim">位置</span><span class="seg" id="ms"></span></span><span class="dim" id="secNow"></span></div>
 </div></div>
 <!-- 带版本号，更新后浏览器不会新旧文件混用；改版本时一起改 -->
-<script type="importmap">{ "imports": { "./dsp.js": "./dsp.js?v=1.0.0", "./library.js": "./library.js?v=1.0.0", "./spotify.js": "./spotify.js?v=1.0.0", "./ai.js": "./ai.js?v=1.0.0", "./book.js": "./book.js?v=1.0.0" } }</script>
-<script type="module" src="app.js?v=1.0.0"></script>
+<script type="importmap">{ "imports": { "./dsp.js": "./dsp.js?v=1.1.0", "./library.js": "./library.js?v=1.1.0", "./spotify.js": "./spotify.js?v=1.1.0", "./ai.js": "./ai.js?v=1.1.0", "./book.js": "./book.js?v=1.1.0" } }</script>
+<script type="module" src="app.js?v=1.1.0"></script>
 </body>
 </html>

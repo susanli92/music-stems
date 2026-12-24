@@ -143,6 +143,35 @@ export function placeSound(root, category, name) {
   return { group, track: root };
 }
 
+// 一条音色在歌里干什么：drums / bass / harmony / melody / fx；看不出来就是空的。
+// 只看 AI 归的类和名字，不能因为它在吉他、钢琴轨里就当成和弦：那两轨常混进别的声音
+export function roleOf(root, category, name) {
+  if (root === "drums" || root === "bass") return root;
+  if (root === "vocals") return "melody";
+  const cat = String(category || ""), t = String(name || "");
+  if (/^lead|主旋律/i.test(cat)) return "melody";
+  if (/^(chord|pad)|和弦|铺底/i.test(cat)) return "harmony";
+  if (/^(fx|效果|音效)/i.test(cat)) return "fx";
+  if (/^(bass|贝斯)/i.test(cat)) return "bass";
+  if (/riser|impact|sweep|noise|扫频|噪声|噪音|环境声|倒放|音效|\bfx\b/i.test(t)) return "fx";
+  if (/琶音|arp|拨奏|pluck|lead|旋律|riff|solo/i.test(t)) return "melody";
+  if (/铺底|\bpad|和弦|chord|stab|弦乐|strings/i.test(t)) return "harmony";
+  return "";
+}
+// 说明里没提到的轨：看它响的时候，说明里别的声音是哪一类在响。整首都有的声音说明不了问题，所以要减去它占的时间
+export function guessRole(peaks, dur, sounds) {
+  const total = peaks.reduce((a, v) => a + v * v, 0), n = peaks.length, score = {};
+  if (!total) return "";
+  for (const role of new Set(sounds.map((s) => s.role).filter(Boolean))) {
+    const spans = sounds.filter((s) => s.role === role).flatMap((s) => s.x.spans || []);
+    let e = 0, k = 0;
+    for (let i = 0; i < n; i++) { const t = ((i + 0.5) / n) * dur; if (spans.some(([a, b]) => t >= a && t <= b)) { e += peaks[i] ** 2; k++; } }
+    score[role] = e / total - k / n;
+  }
+  const [a, b] = Object.entries(score).sort((x, y) => y[1] - x[1]);
+  return a && a[1] > 0.35 && a[1] - (b?.[1] || 0) > 0.15 ? a[0] : ""; // 两类差不多就不猜
+}
+
 // 音色名里的英文常用名，拿去素材站搜。「厚实短尾底鼓（Sampled Acoustic Kick）」→ Sampled Acoustic Kick
 export function sampleQuery(name) {
   const all = [...String(name || "").matchAll(/[（(]([^（）()]*)[）)]/g)].map((m) => m[1]).filter((x) => /[a-z]{3}/i.test(x));
